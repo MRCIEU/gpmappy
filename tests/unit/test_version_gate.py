@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -11,7 +12,13 @@ import pytest
 
 from gpmappy.client import GpmapClient
 from gpmappy.config import GpmapConfig
-from gpmappy.exceptions import ApiError, ApiVersionError, NetworkError, TimeoutError
+from gpmappy.exceptions import (
+    ApiError,
+    ApiVersionError,
+    MapVersionError,
+    NetworkError,
+    TimeoutError,
+)
 from gpmappy.transport import HttpTransport, api_error
 
 
@@ -150,3 +157,86 @@ def test_connection_failures_name_the_api(monkeypatch: pytest.MonkeyPatch) -> No
         TimeoutError, match=re.escape("Could not reach the GPMap API at https://example.test")
     ):
         transport.request_json("GET", "/v1/traits")
+
+
+def map_version_transport(
+    monkeypatch: pytest.MonkeyPatch, info: dict[str, Any], map_version: str | None = None
+) -> tuple[HttpTransport, list[str]]:
+    transport = HttpTransport(
+        "https://example.test", 1, 0, 0, "ua", check_api_version=True, map_version=map_version
+    )
+    paths: list[str] = []
+
+    def fake_request(method: str, url: str, **_: Any) -> _Response:
+        path = url.replace("https://example.test", "")
+        paths.append(path)
+        if path == "/v1/info/version":
+            return _Response(200, info)
+        return _Response(200, {"status": "healthy"})
+
+    monkeypatch.setattr(transport._client, "request", fake_request)
+    monkeypatch.setattr("gpmappy.transport.package_version", lambda: "1.0.2")
+    return transport, paths
+
+
+def test_gpmappy_1_0_2_supports_api_1_1_0(monkeypatch: pytest.MonkeyPatch) -> None:
+    transport, paths = gated_transport(monkeypatch, "1.1.0", "1.0.2")
+    transport.request_json("GET", "/v1/traits")
+    assert paths == ["/v1/info/version", "/v1/traits"]
+
+
+def test_the_map_version_is_logged_once(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    transport, _ = map_version_transport(
+        monkeypatch, {"version": "1.1.0", "map_version": "1.0.0", "git_sha": "abc"}
+    )
+    with caplog.at_level(logging.INFO, logger="gpmappy"):
+        transport.request_json("GET", "/v1/traits")
+        transport.request_json("GET", "/v1/traits")
+    messages = [record.getMessage() for record in caplog.records]
+    assert messages == ["GPMap map version 1.0.0 (API 1.1.0) at https://example.test"]
+
+
+def test_a_pinned_map_version_passes_when_it_matches(monkeypatch: pytest.MonkeyPatch) -> None:
+    transport, paths = map_version_transport(
+        monkeypatch, {"version": "1.1.0", "map_version": "1.0.0"}, map_version="1.0.0"
+    )
+    transport.request_json("GET", "/v1/traits")
+    assert paths == ["/v1/info/version", "/v1/traits"]
+
+
+def test_a_pinned_map_version_stops_for_another_and_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport, paths = map_version_transport(
+        monkeypatch, {"version": "1.1.0", "map_version": "1.0.0"}, map_version="2.0.0"
+    )
+    for _ in range(2):
+        with pytest.raises(MapVersionError, match=r"serves map version 1\.0\.0, not 2\.0\.0"):
+            transport.request_json("GET", "/v1/traits")
+    assert paths == ["/v1/info/version"] * 2
+
+
+def test_a_pinned_map_version_stops_when_the_api_does_not_report_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport, _ = map_version_transport(monkeypatch, {"version": "1.1.0"}, map_version="1.0.0")
+    with pytest.raises(MapVersionError, match=r"\(not reported\), not 1\.0\.0"):
+        transport.request_json("GET", "/v1/traits")
+
+
+def test_gpmap_version_returns_the_versions_the_api_reports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = GpmapClient()
+    client._transport, paths = map_version_transport(
+        monkeypatch, {"version": "1.1.0", "map_version": "1.0.0", "git_sha": "abc"}
+    )
+    assert client.gpmap_version() == {
+        "version": "1.1.0",
+        "map_version": "1.0.0",
+        "git_sha": "abc",
+        "url": "https://example.test",
+    }
+    assert paths == ["/v1/info/version"]

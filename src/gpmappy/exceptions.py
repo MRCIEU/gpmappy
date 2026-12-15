@@ -40,6 +40,10 @@ class ApiVersionError(GpmappyError):
     """Raised when this gpmappy version does not support the API's version."""
 
 
+class MapVersionError(GpmappyError):
+    """Raised when the API serves a different map version than GpmapConfig(map_version=...)."""
+
+
 class TimeoutError(GpmappyError):
     """Raised when a request times out."""
 

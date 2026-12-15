@@ -36,6 +36,8 @@ class GpmapConfig:
     user_agent: str = field(default_factory=lambda: f"gpmappy/{package_version()}")
     # Check once per API URL that this gpmappy version supports the API's version.
     check_api_version: bool = True
+    # Raise MapVersionError if the API serves a different map version (e.g. "1.0.0").
+    map_version: str | None = None
 
     @staticmethod
     def from_environment(api: str) -> GpmapConfig:

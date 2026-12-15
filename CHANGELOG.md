@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2
+
+Follows gpmapr 1.0.2. Works with version 1.1.0 of the GPMap API.
+
+- New `gpmap_version()` (and `GpmapClient.gpmap_version()`) returns the API version, the
+  map version of the data the API serves and the git SHA of the API build. Coloc group and
+  rare result ids change between map versions, so record these with your results.
+- The map version is logged (at INFO, on the `gpmappy` logger) on the first request to an
+  API, and `GpmapConfig(map_version="<version>")` raises `MapVersionError` for requests to
+  an API serving a different map version.
+
 ## 1.0.1
 
 Follows gpmapr 1.0.1. Requires version 1.1.0 of the GPMap API.
