@@ -30,6 +30,10 @@ def version_api() -> str:
     return get_default_client().version_api()
 
 
+def gpmap_version() -> dict[str, Any]:
+    return get_default_client().gpmap_version()
+
+
 def gpmap_available() -> bool:
     return get_default_client().gpmap_available()
 

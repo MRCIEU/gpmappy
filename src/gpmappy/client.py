@@ -14,7 +14,7 @@ from gpmappy.api.gwas import (
     get_gwas_summary_stats_api,
     upload_gwas_api,
 )
-from gpmappy.api.health import health_api, version_api
+from gpmappy.api.health import gpmap_version_api, health_api, version_api
 from gpmappy.api.ld import (
     ld_matrix_by_variant_api,
     ld_matrix_by_variant_id_api,
@@ -68,6 +68,7 @@ class GpmapClient:
             rate_limit_base_delay=self._config.rate_limit_base_delay,
             rate_limit_max_delay=self._config.rate_limit_max_delay,
             check_api_version=self._config.check_api_version,
+            map_version=self._config.map_version,
         )
         self._search_cache: TTLCache[list[dict[str, Any]]] = TTLCache(ttl_seconds=600)
 
@@ -106,6 +107,7 @@ class GpmapClient:
             rate_limit_base_delay=self._config.rate_limit_base_delay,
             rate_limit_max_delay=self._config.rate_limit_max_delay,
             check_api_version=self._config.check_api_version,
+            map_version=self._config.map_version,
         )
 
     def health_api(self) -> dict[str, object]:
@@ -113,6 +115,10 @@ class GpmapClient:
 
     def version_api(self) -> str:
         return version_api(self._transport)
+
+    def gpmap_version(self) -> dict[str, Any]:
+        """The API version, the map version of the data it serves and the git SHA of the API build."""
+        return gpmap_version_api(self._transport)
 
     def gpmap_available(self) -> bool:
         """Whether the API can be reached and is a version this gpmappy supports. Never raises."""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import random
 import time
@@ -18,15 +19,19 @@ from gpmappy.constants import (
     DEFAULT_RATE_LIMIT_BASE_DELAY_SECONDS,
     DEFAULT_RATE_LIMIT_MAX_DELAY_SECONDS,
     DEFAULT_RATE_LIMIT_MAX_RETRIES,
+    LOCAL_MAP_VERSION_DOCS_URL,
 )
 from gpmappy.exceptions import (
     ApiError,
     ApiVersionError,
+    MapVersionError,
     NetworkError,
     RateLimitError,
     TimeoutError,
 )
 from gpmappy.version import package_version
+
+logger = logging.getLogger(__name__)
 
 HTTP_BAD_REQUEST = 400
 HTTP_TOO_MANY_REQUESTS = 429
@@ -98,6 +103,7 @@ class HttpTransport:
         rate_limit_base_delay: float = DEFAULT_RATE_LIMIT_BASE_DELAY_SECONDS,
         rate_limit_max_delay: float = DEFAULT_RATE_LIMIT_MAX_DELAY_SECONDS,
         check_api_version: bool = False,
+        map_version: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
@@ -107,7 +113,9 @@ class HttpTransport:
         self.rate_limit_base_delay = rate_limit_base_delay
         self.rate_limit_max_delay = rate_limit_max_delay
         self.check_api_version = check_api_version
+        self.map_version = map_version
         self._api_compatible = False
+        self._api_info: dict[str, Any] | None = None
         self._client = httpx.Client(
             timeout=self.timeout_seconds,
             headers={"User-Agent": user_agent},
@@ -122,6 +130,8 @@ class HttpTransport:
 
         Returns False, without caching, when the version can't be fetched (the request
         itself then reports the problem); raises ApiVersionError when it isn't supported.
+        Then logs the map version the API serves, and raises MapVersionError when
+        map_version is set to a different one (or the API doesn't report one).
         """
         if self._api_compatible:
             return True
@@ -134,6 +144,20 @@ class HttpTransport:
                 f"gpmappy {version} does not support version {api_version} of the GPMap API at "
                 f"{self.base_url}. Please update gpmappy with `pip install --upgrade gpmappy`."
             )
+        # Stored by _fetch_api_version(); missing when the lookup is mocked
+        if self._api_info is not None:
+            map_version = self._api_info.get("map_version")
+            if self.map_version is not None and map_version != self.map_version:
+                reported = map_version if map_version is not None else "(not reported)"
+                raise MapVersionError(
+                    f"The GPMap API at {self.base_url} serves map version {reported}, not "
+                    f"{self.map_version} as set by GpmapConfig(map_version=...). To run map version "
+                    f"{self.map_version} locally, see {LOCAL_MAP_VERSION_DOCS_URL}"
+                )
+            if map_version is not None:
+                logger.info(
+                    "GPMap map version %s (API %s) at %s", map_version, api_version, self.base_url
+                )
         self._api_compatible = True
         return True
 
@@ -145,6 +169,7 @@ class HttpTransport:
             payload = response.json() if response.status_code < HTTP_BAD_REQUEST else None
         except (httpx.HTTPError, ValueError):
             return None
+        self._api_info = payload if isinstance(payload, dict) else None
         version = payload.get("version") if isinstance(payload, dict) else None
         return str(version) if version else None
 

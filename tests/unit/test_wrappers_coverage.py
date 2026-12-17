@@ -25,6 +25,9 @@ class DummyClient:
         self.calls.append(("version_api", (), {}))
         return "v-test"
 
+    def gpmap_version(self) -> dict[str, Any]:
+        return self._record("gpmap_version")
+
     def search_gpmap(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         return self._record("search_gpmap", *args, **kwargs)
 
@@ -94,6 +97,7 @@ def test_wrappers_delegate_to_default_client() -> None:
         w.select_api("staging")
         assert w.health_api()["method"] == "health_api"
         assert w.version_api() == "v-test"
+        assert w.gpmap_version()["method"] == "gpmap_version"
 
         assert w.search_gpmap("BRCA1", 0.7, as_dataframe=True)["method"] == "search_gpmap"
         assert w.all_traits(as_dataframe=False)["method"] == "all_traits"

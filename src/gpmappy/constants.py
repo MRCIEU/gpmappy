@@ -15,9 +15,12 @@ DEV_BASE_URL = "http://localhost:8000"
 # GPMap API version -> the gpmappy versions that support it (as gpmapr's api_to_package_version).
 API_TO_PACKAGE_VERSION = {
     "1.0.1": ("0.1.0", "0.1.1"),
-    "1.1.0": ("1.0.0", "1.0.1"),
+    "1.1.0": ("1.0.0", "1.0.1", "1.0.2"),
 }
 API_VERSION_TIMEOUT_SECONDS = 10.0
+LOCAL_MAP_VERSION_DOCS_URL = (
+    "https://github.com/MRCIEU/genotype-phenotype-api#running-a-specific-gp-map-version-locally"
+)
 
 MAX_IDS_EXPAND = 10
 MAX_IDS_NON_EXPAND = 50

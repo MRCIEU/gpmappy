@@ -24,3 +24,26 @@ print(search_gpmap("WNT7B"))
 
 For nested objects like `gene()` outputs, table-like sections are also coerced to
 DataFrames when pandas is available.
+
+## Reproducing an analysis
+
+The GPMap's data is updated over time, and coloc group and rare result ids change between
+map versions. Record the versions behind your results:
+
+```python
+from gpmappy import gpmap_version
+
+print(gpmap_version())  # {"version": ..., "map_version": ..., "git_sha": ..., "url": ...}
+```
+
+To rerun an analysis later, run the same map version locally with
+[`gpmap_local.sh`](https://github.com/MRCIEU/genotype-phenotype-api#running-a-specific-gp-map-version-locally),
+then point gpmappy at it and pin the map version, so gpmappy raises `MapVersionError` if the
+API serves a different one:
+
+```python
+from gpmappy import GpmapClient
+from gpmappy.config import GpmapConfig
+
+client = GpmapClient(GpmapConfig(base_url="http://localhost:8000", map_version="1.0.0"))
+```
